@@ -570,7 +570,7 @@
       font-weight: bold;
     }
 
-    /* 倒计时独立面板（3栏紧邻排布） */
+    /* 倒计时独立面板（3栏紧邻排布、严格上下对齐） */
     .panel-countdown {
       padding: 13px 16px;
       background: var(--card-inner);
@@ -593,7 +593,7 @@
     .countdown-left {
       display: inline-flex;
       align-items: baseline;
-      gap: 6px;
+      gap: 4px;
       font-size: 16.5px;
       color: var(--ink-sub);
       white-space: nowrap;
@@ -601,6 +601,9 @@
     }
 
     .countdown-left strong {
+      display: inline-block;
+      width: 2.7em;
+      text-align: center;
       font-size: 26px;
       line-height: 1;
       color: var(--warm-amber);
@@ -612,9 +615,9 @@
       color: var(--jade-green);
     }
 
-    .countdown-blank {
-      display: inline-block;
-      width: 2.2em;
+    .countdown-left strong.is-blank {
+      color: transparent;
+      user-select: none;
     }
 
     .countdown-right {
@@ -627,19 +630,33 @@
     }
 
     .countdown-note {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
       font-size: 16.5px;
       color: var(--ink-main);
       font-weight: 600;
-      white-space: nowrap;
+    }
+
+    .countdown-note-label {
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
     }
 
     .countdown-date-tag {
+      display: inline-block;
+      width: 4.6em;
+      text-align: right;
+      flex-shrink: 0;
       font-size: 14px;
       color: var(--ink-light);
       font-weight: normal;
-      margin-left: 6px;
+      white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
 
@@ -659,37 +676,6 @@
 
     .countdown-editor.show {
       display: flex;
-    }
-
-    .countdown-fest-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-
-    .fest-pill {
-      padding: 2px 8px;
-      font-size: 12px;
-      font-family: inherit;
-      background: var(--card-bg);
-      border: 1px solid var(--gold-border);
-      color: var(--ink-sub);
-      border-radius: 3px;
-      cursor: pointer;
-      white-space: nowrap;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .fest-pill:hover {
-      border-color: var(--sky-cyan);
-      color: var(--ocean-teal);
-      background: var(--sky-soft);
-    }
-
-    .fest-pill.active {
-      background: var(--ocean-teal);
-      color: #fcfbf7;
-      border-color: var(--ocean-teal);
     }
 
     .countdown-custom-row {
@@ -725,6 +711,10 @@
 
     .countdown-custom-row input:focus {
       border-color: var(--sky-cyan);
+    }
+
+    .countdown-clear-btn {
+      color: #b54538;
     }
 
     .status-msg {
@@ -867,20 +857,26 @@
       }
       .countdown-bar {
         min-height: 28px;
+        gap: 8px;
       }
       .countdown-left {
         font-size: 14.5px;
       }
       .countdown-left strong {
+        width: 2.7em;
         font-size: 21px;
       }
       .countdown-left.is-today strong {
         font-size: 18px;
       }
+      .countdown-right {
+        gap: 8px;
+      }
       .countdown-note {
         font-size: 14.5px;
       }
       .countdown-date-tag {
+        width: 4.6em;
         font-size: 12.5px;
       }
       .panel-countdown .cal-btn {
@@ -1386,7 +1382,7 @@
         let rightNoteHtml = '';
 
         if (isEmpty) {
-          leftHtml = `<div class="countdown-left">还剩<span class="countdown-blank" aria-hidden="true"></span>天</div>`;
+          leftHtml = `<div class="countdown-left">还剩<strong class="is-blank" aria-hidden="true">&nbsp;</strong>天</div>`;
           rightNoteHtml = `<div class="countdown-note"></div>`;
         } else {
           const targetDate = parseYmdLocal(targetDateStr) || todayMidnight;
@@ -1394,25 +1390,24 @@
           const mdLabel = `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
 
           if (diffDays > 0) {
-            leftHtml = `<div class="countdown-left">还剩 <strong>${diffDays}</strong> 天</div>`;
+            leftHtml = `<div class="countdown-left">还剩<strong>${diffDays}</strong>天</div>`;
           } else if (diffDays === 0) {
-            leftHtml = `<div class="countdown-left is-today">就是 <strong>今日</strong></div>`;
+            leftHtml = `<div class="countdown-left is-today">就是<strong>今日</strong></div>`;
           } else {
-            leftHtml = `<div class="countdown-left">已过 <strong>${Math.abs(diffDays)}</strong> 天</div>`;
+            leftHtml = `<div class="countdown-left">已过<strong>${Math.abs(diffDays)}</strong>天</div>`;
           }
 
           rightNoteHtml = `
             <div class="countdown-note" title="${escapeHtml(targetName)}（${mdLabel}）">
-              ${escapeHtml(targetName)}<span class="countdown-date-tag">${mdLabel}</span>
+              <span class="countdown-note-label">${escapeHtml(targetName)}</span><span class="countdown-date-tag">${mdLabel}</span>
             </div>
           `;
         }
 
         const isOpen = openEditorIndex === slotIndex;
-        const pillsHtml = festivals.map(f => {
-          const isAct = !isEmpty && slotState.mode !== 'custom' && f.name === targetName;
-          return `<button type="button" class="fest-pill${isAct ? ' active' : ''}" data-fest-name="${escapeHtml(f.name)}" data-fest-date="${f.dateStr}">${escapeHtml(f.name)} ${f.monthDay}</button>`;
-        }).join('');
+        const inputNameValue = slotState.mode === 'custom'
+          ? escapeHtml(slotState.name)
+          : (isEmpty ? '' : escapeHtml(targetName));
 
         return `
           <div class="countdown-slot" data-slot-index="${slotIndex}">
@@ -1424,13 +1419,11 @@
               </div>
             </div>
             <div class="countdown-editor${isOpen ? ' show' : ''}">
-              <div class="countdown-fest-pills">
-                ${pillsHtml}
-              </div>
               <div class="countdown-custom-row">
-                <input type="text" class="countdown-text-input" maxlength="20" placeholder="可输入记事文字（仅存本地）" value="${slotState.mode === 'custom' ? escapeHtml(slotState.name) : ''}" />
+                <input type="text" class="countdown-text-input" maxlength="20" placeholder="可输入记事文字（仅存本地）" value="${inputNameValue}" />
                 <input type="date" class="countdown-date-input" value="${targetDateStr}" />
                 <button type="button" class="cal-btn countdown-save-btn">确定</button>
+                <button type="button" class="cal-btn countdown-clear-btn">删除</button>
               </div>
             </div>
           </div>
@@ -1457,18 +1450,6 @@
             renderCountdown();
           });
 
-          slotEl.querySelectorAll('.fest-pill').forEach(btn => {
-            btn.addEventListener('click', () => {
-              saveCountdownSlot(idx, {
-                mode: 'festival',
-                name: btn.getAttribute('data-fest-name'),
-                dateStr: btn.getAttribute('data-fest-date')
-              });
-              openEditorIndex = -1;
-              renderCountdown();
-            });
-          });
-
           slotEl.querySelector('.countdown-save-btn').addEventListener('click', () => {
             const textInput = slotEl.querySelector('.countdown-text-input');
             const dateInput = slotEl.querySelector('.countdown-date-input');
@@ -1491,6 +1472,12 @@
               name: txt || '记事目标日',
               dateStr: dt
             });
+            openEditorIndex = -1;
+            renderCountdown();
+          });
+
+          slotEl.querySelector('.countdown-clear-btn').addEventListener('click', () => {
+            saveCountdownSlot(idx, { mode: 'empty', name: '', dateStr: '' });
             openEditorIndex = -1;
             renderCountdown();
           });
