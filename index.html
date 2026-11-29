@@ -570,10 +570,16 @@
       font-weight: bold;
     }
 
-    /* 倒计时独立面板 */
+    /* 倒计时独立面板（3栏紧邻排布） */
     .panel-countdown {
       padding: 13px 16px;
       background: var(--card-inner);
+    }
+
+    .countdown-slot + .countdown-slot {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--gold-border);
     }
 
     .countdown-bar {
@@ -604,6 +610,11 @@
     .countdown-left.is-today strong {
       font-size: 21px;
       color: var(--jade-green);
+    }
+
+    .countdown-blank {
+      display: inline-block;
+      width: 2.2em;
     }
 
     .countdown-right {
@@ -783,6 +794,10 @@
       }
       .panel-countdown {
         padding: 9px 10px;
+      }
+      .countdown-slot + .countdown-slot {
+        margin-top: 7px;
+        padding-top: 7px;
       }
       .panel-title {
         min-height: 34px;
@@ -1016,15 +1031,17 @@
         '万圣节前夜', '万圣节', '感恩节', '平安夜', '圣诞节'
       ]);
       const STORAGE_COUNTDOWN_KEY = 'suishi_countdown_v1';
+      const STORAGE_COUNTDOWN_LIST_KEY = 'suishi_countdown_list_v1';
       const STORAGE_LUNAR_CACHE_KEY = 'suishi_lunar_cache_v1';
+      const COUNTDOWN_SLOT_COUNT = 3;
 
       const now = new Date();
       let viewYear = now.getFullYear();
       let viewMonth = now.getMonth() + 1;
       let selectedDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      let countdownState = loadCountdownState();
+      let countdownList = loadCountdownList();
       let lunarCache = loadLunarCache();
-      let countdownEditorOpen = false;
+      let openEditorIndex = -1;
 
       function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, function (m) {
@@ -1032,21 +1049,53 @@
         });
       }
 
-      function loadCountdownState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_COUNTDOWN_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') return parsed;
-          }
-        } catch (e) {}
-        return { mode: 'auto', name: '', dateStr: '' };
+      function defaultSlotState(index) {
+        if (index === 0) return { mode: 'auto', name: '', dateStr: '' };
+        return { mode: 'empty', name: '', dateStr: '' };
       }
 
-      function saveCountdownState(next) {
-        countdownState = next;
+      function normalizeSlotState(item, index) {
+        if (!item || typeof item !== 'object') return defaultSlotState(index);
+        const mode = typeof item.mode === 'string' ? item.mode : defaultSlotState(index).mode;
+        return {
+          mode,
+          name: typeof item.name === 'string' ? item.name : '',
+          dateStr: typeof item.dateStr === 'string' ? item.dateStr : ''
+        };
+      }
+
+      function loadCountdownList() {
         try {
-          localStorage.setItem(STORAGE_COUNTDOWN_KEY, JSON.stringify(next));
+          const rawList = localStorage.getItem(STORAGE_COUNTDOWN_LIST_KEY);
+          if (rawList) {
+            const parsed = JSON.parse(rawList);
+            if (Array.isArray(parsed)) {
+              const list = [];
+              for (let i = 0; i < COUNTDOWN_SLOT_COUNT; i++) {
+                list.push(normalizeSlotState(parsed[i], i));
+              }
+              return list;
+            }
+          }
+          const legacyRaw = localStorage.getItem(STORAGE_COUNTDOWN_KEY);
+          if (legacyRaw) {
+            const legacyParsed = JSON.parse(legacyRaw);
+            if (legacyParsed && typeof legacyParsed === 'object') {
+              return [
+                normalizeSlotState(legacyParsed, 0),
+                defaultSlotState(1),
+                defaultSlotState(2)
+              ];
+            }
+          }
+        } catch (e) {}
+        return [defaultSlotState(0), defaultSlotState(1), defaultSlotState(2)];
+      }
+
+      function saveCountdownSlot(index, next) {
+        countdownList[index] = normalizeSlotState(next, index);
+        try {
+          localStorage.setItem(STORAGE_COUNTDOWN_LIST_KEY, JSON.stringify(countdownList));
         } catch (e) {}
       }
 
@@ -1302,6 +1351,92 @@
         return list;
       }
 
+      function buildCountdownSlotHtml(slotState, slotIndex, todayMidnight, festivals) {
+        let targetName = '';
+        let targetDateStr = '';
+
+        if (slotState.mode === 'empty') {
+          targetName = '';
+          targetDateStr = '';
+        } else if (slotState.mode === 'custom' && slotState.dateStr) {
+          targetName = slotState.name || '记事目标日';
+          targetDateStr = slotState.dateStr;
+        } else if (slotState.mode === 'festival' && slotState.name) {
+          const matched = festivals.find(f => f.name === slotState.name);
+          if (matched) {
+            targetName = matched.name;
+            targetDateStr = matched.dateStr;
+          } else if (slotState.dateStr) {
+            targetName = slotState.name;
+            targetDateStr = slotState.dateStr;
+          }
+        } else if (slotState.mode === 'auto') {
+          if (festivals.length > 0) {
+            targetName = festivals[0].name;
+            targetDateStr = festivals[0].dateStr;
+          } else {
+            const nextYear = new Date(todayMidnight.getFullYear() + 1, 0, 1);
+            targetName = '元旦';
+            targetDateStr = formatYmd(nextYear);
+          }
+        }
+
+        const isEmpty = !targetDateStr;
+        let leftHtml = '';
+        let rightNoteHtml = '';
+
+        if (isEmpty) {
+          leftHtml = `<div class="countdown-left">还剩<span class="countdown-blank" aria-hidden="true"></span>天</div>`;
+          rightNoteHtml = `<div class="countdown-note"></div>`;
+        } else {
+          const targetDate = parseYmdLocal(targetDateStr) || todayMidnight;
+          const diffDays = Math.round((targetDate - todayMidnight) / 86400000);
+          const mdLabel = `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
+
+          if (diffDays > 0) {
+            leftHtml = `<div class="countdown-left">还剩 <strong>${diffDays}</strong> 天</div>`;
+          } else if (diffDays === 0) {
+            leftHtml = `<div class="countdown-left is-today">就是 <strong>今日</strong></div>`;
+          } else {
+            leftHtml = `<div class="countdown-left">已过 <strong>${Math.abs(diffDays)}</strong> 天</div>`;
+          }
+
+          rightNoteHtml = `
+            <div class="countdown-note" title="${escapeHtml(targetName)}（${mdLabel}）">
+              ${escapeHtml(targetName)}<span class="countdown-date-tag">${mdLabel}</span>
+            </div>
+          `;
+        }
+
+        const isOpen = openEditorIndex === slotIndex;
+        const pillsHtml = festivals.map(f => {
+          const isAct = !isEmpty && slotState.mode !== 'custom' && f.name === targetName;
+          return `<button type="button" class="fest-pill${isAct ? ' active' : ''}" data-fest-name="${escapeHtml(f.name)}" data-fest-date="${f.dateStr}">${escapeHtml(f.name)} ${f.monthDay}</button>`;
+        }).join('');
+
+        return `
+          <div class="countdown-slot" data-slot-index="${slotIndex}">
+            <div class="countdown-bar">
+              ${leftHtml}
+              <div class="countdown-right">
+                ${rightNoteHtml}
+                <button type="button" class="cal-btn countdown-toggle-btn">${isOpen ? '收起' : '记事'}</button>
+              </div>
+            </div>
+            <div class="countdown-editor${isOpen ? ' show' : ''}">
+              <div class="countdown-fest-pills">
+                ${pillsHtml}
+              </div>
+              <div class="countdown-custom-row">
+                <input type="text" class="countdown-text-input" maxlength="20" placeholder="可输入记事文字（仅存本地）" value="${slotState.mode === 'custom' ? escapeHtml(slotState.name) : ''}" />
+                <input type="date" class="countdown-date-input" value="${targetDateStr}" />
+                <button type="button" class="cal-btn countdown-save-btn">确定</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       function renderCountdown() {
         const box = document.getElementById('countdownBox');
         if (!box) return;
@@ -1310,109 +1445,55 @@
         const todayMidnight = new Date(t.getFullYear(), t.getMonth(), t.getDate());
         const festivals = getUpcomingFestivals();
 
-        let targetName = '';
-        let targetDateStr = '';
+        box.innerHTML = countdownList
+          .map((slotState, idx) => buildCountdownSlotHtml(slotState, idx, todayMidnight, festivals))
+          .join('');
 
-        if (countdownState.mode === 'custom' && countdownState.dateStr) {
-          targetName = countdownState.name || '记事目标日';
-          targetDateStr = countdownState.dateStr;
-        } else if (countdownState.mode === 'festival' && countdownState.name) {
-          const matched = festivals.find(f => f.name === countdownState.name);
-          if (matched) {
-            targetName = matched.name;
-            targetDateStr = matched.dateStr;
-          } else if (countdownState.dateStr) {
-            targetName = countdownState.name;
-            targetDateStr = countdownState.dateStr;
-          }
-        }
+        box.querySelectorAll('.countdown-slot').forEach(slotEl => {
+          const idx = Number(slotEl.getAttribute('data-slot-index'));
 
-        if (!targetDateStr) {
-          if (festivals.length > 0) {
-            targetName = festivals[0].name;
-            targetDateStr = festivals[0].dateStr;
-          } else {
-            const nextYear = new Date(t.getFullYear() + 1, 0, 1);
-            targetName = '元旦';
-            targetDateStr = formatYmd(nextYear);
-          }
-        }
-
-        const targetDate = parseYmdLocal(targetDateStr) || todayMidnight;
-        const diffDays = Math.round((targetDate - todayMidnight) / 86400000);
-        const mdLabel = `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
-
-        let leftHtml = '';
-        if (diffDays > 0) {
-          leftHtml = `<div class="countdown-left">还剩 <strong>${diffDays}</strong> 天</div>`;
-        } else if (diffDays === 0) {
-          leftHtml = `<div class="countdown-left is-today">就是 <strong>今日</strong></div>`;
-        } else {
-          leftHtml = `<div class="countdown-left">已过 <strong>${Math.abs(diffDays)}</strong> 天</div>`;
-        }
-
-        const pillsHtml = festivals.map(f => {
-          const isAct = countdownState.mode !== 'custom' && f.name === targetName;
-          return `<button type="button" class="fest-pill${isAct ? ' active' : ''}" data-fest-name="${escapeHtml(f.name)}" data-fest-date="${f.dateStr}">${escapeHtml(f.name)} ${f.monthDay}</button>`;
-        }).join('');
-
-        box.innerHTML = `
-          <div class="countdown-bar">
-            ${leftHtml}
-            <div class="countdown-right">
-              <div class="countdown-note" title="${escapeHtml(targetName)}（${mdLabel}）">
-                ${escapeHtml(targetName)}<span class="countdown-date-tag">${mdLabel}</span>
-              </div>
-              <button type="button" class="cal-btn" id="toggleCountdownBtn">${countdownEditorOpen ? '收起' : '记事'}</button>
-            </div>
-          </div>
-          <div class="countdown-editor${countdownEditorOpen ? ' show' : ''}" id="countdownEditor">
-            <div class="countdown-fest-pills">
-              ${pillsHtml}
-            </div>
-            <div class="countdown-custom-row">
-              <input type="text" id="countdownTextInput" maxlength="20" placeholder="可输入记事文字（仅存本地）" value="${countdownState.mode === 'custom' ? escapeHtml(countdownState.name) : ''}" />
-              <input type="date" id="countdownDateInput" value="${targetDateStr}" />
-              <button type="button" class="cal-btn" id="saveCountdownBtn">确定</button>
-              <button type="button" class="cal-btn" id="autoCountdownBtn">自动最近</button>
-            </div>
-          </div>
-        `;
-
-        document.getElementById('toggleCountdownBtn').addEventListener('click', () => {
-          countdownEditorOpen = !countdownEditorOpen;
-          renderCountdown();
-        });
-
-        box.querySelectorAll('.fest-pill').forEach(btn => {
-          btn.addEventListener('click', () => {
-            saveCountdownState({
-              mode: 'festival',
-              name: btn.getAttribute('data-fest-name'),
-              dateStr: btn.getAttribute('data-fest-date')
-            });
-            countdownEditorOpen = false;
+          slotEl.querySelector('.countdown-toggle-btn').addEventListener('click', () => {
+            openEditorIndex = openEditorIndex === idx ? -1 : idx;
             renderCountdown();
           });
-        });
 
-        document.getElementById('saveCountdownBtn').addEventListener('click', () => {
-          const txt = document.getElementById('countdownTextInput').value.trim();
-          const dt = document.getElementById('countdownDateInput').value;
-          if (!dt) return;
-          saveCountdownState({
-            mode: 'custom',
-            name: txt || '记事目标日',
-            dateStr: dt
+          slotEl.querySelectorAll('.fest-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+              saveCountdownSlot(idx, {
+                mode: 'festival',
+                name: btn.getAttribute('data-fest-name'),
+                dateStr: btn.getAttribute('data-fest-date')
+              });
+              openEditorIndex = -1;
+              renderCountdown();
+            });
           });
-          countdownEditorOpen = false;
-          renderCountdown();
-        });
 
-        document.getElementById('autoCountdownBtn').addEventListener('click', () => {
-          saveCountdownState({ mode: 'auto', name: '', dateStr: '' });
-          countdownEditorOpen = false;
-          renderCountdown();
+          slotEl.querySelector('.countdown-save-btn').addEventListener('click', () => {
+            const textInput = slotEl.querySelector('.countdown-text-input');
+            const dateInput = slotEl.querySelector('.countdown-date-input');
+            const txt = textInput.value.trim();
+            const dt = dateInput.value;
+
+            if (!dt) {
+              if (!txt) {
+                saveCountdownSlot(idx, { mode: 'empty', name: '', dateStr: '' });
+                openEditorIndex = -1;
+                renderCountdown();
+              } else {
+                dateInput.focus();
+              }
+              return;
+            }
+
+            saveCountdownSlot(idx, {
+              mode: 'custom',
+              name: txt || '记事目标日',
+              dateStr: dt
+            });
+            openEditorIndex = -1;
+            renderCountdown();
+          });
         });
       }
 
