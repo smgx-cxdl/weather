@@ -136,6 +136,11 @@
       box-shadow: 0 2px 10px rgba(38, 111, 136, 0.03);
     }
 
+    .panel-calendar {
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
     .panel-title {
       display: flex;
       justify-content: space-between;
@@ -434,6 +439,10 @@
       gap: 5px;
     }
 
+    .cal-days {
+      will-change: transform, opacity;
+    }
+
     .cal-weekdays div {
       text-align: center;
       font-size: 13.5px;
@@ -570,10 +579,15 @@
       font-weight: bold;
     }
 
-    /* 倒计时独立面板（3栏紧邻排布、严格上下对齐） */
+    /* 倒计时独立面板（3栏紧邻排布、严格上下对齐、支持长按拖拽排序） */
     .panel-countdown {
       padding: 13px 16px;
       background: var(--card-inner);
+      position: relative;
+    }
+
+    .countdown-slot {
+      position: relative;
     }
 
     .countdown-slot + .countdown-slot {
@@ -582,12 +596,38 @@
       border-top: 1px dashed var(--gold-border);
     }
 
+    .countdown-slot.is-shifting {
+      transition: transform 0.16s ease;
+    }
+
+    .countdown-slot.is-dragging {
+      z-index: 20;
+      background: var(--card-bg);
+      border-radius: 3px;
+      box-shadow: 0 8px 22px rgba(38, 111, 136, 0.22);
+      outline: 1.5px solid var(--sky-cyan);
+      opacity: 0.96;
+      transition: none;
+    }
+
+    .countdown-slot.is-dragging + .countdown-slot {
+      border-top-color: transparent;
+    }
+
     .countdown-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
       min-height: 36px;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .countdown-slot.is-dragging .countdown-bar {
+      cursor: grabbing;
     }
 
     .countdown-left {
@@ -975,7 +1015,7 @@
         </header>
 
         <main class="calendar-stack">
-          <section class="panel panel-calendar">
+          <section class="panel panel-calendar" id="calendarPanel">
             <div class="panel-title">
               <span class="panel-title-deco" id="calMonthTitle">月历</span>
               <div class="cal-controls">
@@ -1009,7 +1049,7 @@
         </main>
 
         <footer class="footer">
-          ✦ 中国农历与节气本地推演 · 点击月历任意日期可切换当日进度 ✦
+          ✦ 中国农历与节气本地推演 · 左右滑动月历换月 · 长按记事栏可拖动调序 ✦
         </footer>
       </div>
     </div>
@@ -1038,6 +1078,7 @@
       let countdownList = loadCountdownList();
       let lunarCache = loadLunarCache();
       let openEditorIndex = -1;
+      let suppressCalClickUntil = 0;
 
       function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, function (m) {
@@ -1088,11 +1129,15 @@
         return [defaultSlotState(0), defaultSlotState(1), defaultSlotState(2)];
       }
 
-      function saveCountdownSlot(index, next) {
-        countdownList[index] = normalizeSlotState(next, index);
+      function persistCountdownList() {
         try {
           localStorage.setItem(STORAGE_COUNTDOWN_LIST_KEY, JSON.stringify(countdownList));
         } catch (e) {}
+      }
+
+      function saveCountdownSlot(index, next) {
+        countdownList[index] = normalizeSlotState(next, index);
+        persistCountdownList();
       }
 
       function loadLunarCache() {
@@ -1484,6 +1529,193 @@
         });
       }
 
+      /* 记事三栏：长按拖动调换顺序（兼容触屏与鼠标） */
+      function initCountdownReorder() {
+        const box = document.getElementById('countdownBox');
+        if (!box) return;
+
+        let dragState = null;
+        let lastTouchTime = 0;
+
+        function clearLongPressTimer() {
+          if (dragState && dragState.timer) {
+            clearTimeout(dragState.timer);
+            dragState.timer = null;
+          }
+        }
+
+        function activateDrag() {
+          if (!dragState || dragState.active) return;
+
+          if (openEditorIndex !== -1) {
+            openEditorIndex = -1;
+            box.querySelectorAll('.countdown-editor.show').forEach(el => el.classList.remove('show'));
+            box.querySelectorAll('.countdown-toggle-btn').forEach(btn => { btn.textContent = '记事'; });
+          }
+
+          const slots = Array.from(box.querySelectorAll('.countdown-slot'));
+          if (slots.length < 2) {
+            dragState = null;
+            return;
+          }
+
+          const rects = slots.map(el => el.getBoundingClientRect());
+          const step = rects.length > 1 ? (rects[1].top - rects[0].top) : rects[0].height;
+          const midpoints = rects.map(r => r.top + r.height / 2);
+
+          dragState.active = true;
+          dragState.slots = slots;
+          dragState.rects = rects;
+          dragState.step = step;
+          dragState.midpoints = midpoints;
+          dragState.targetIndex = dragState.startIndex;
+
+          slots.forEach((el, i) => {
+            if (i === dragState.startIndex) {
+              el.classList.add('is-dragging');
+            } else {
+              el.classList.add('is-shifting');
+            }
+          });
+
+          try {
+            if (navigator.vibrate) navigator.vibrate(25);
+          } catch (e) {}
+        }
+
+        function updateDragPosition(clientY) {
+          if (!dragState || !dragState.active) return;
+
+          const dy = clientY - dragState.startY;
+          const startIdx = dragState.startIndex;
+          const slots = dragState.slots;
+          const midpoints = dragState.midpoints;
+          const step = dragState.step;
+
+          const dragCenterY = midpoints[startIdx] + dy;
+          let targetIdx = 0;
+          for (let i = 0; i < midpoints.length - 1; i++) {
+            const boundary = (midpoints[i] + midpoints[i + 1]) / 2;
+            if (dragCenterY > boundary) {
+              targetIdx = i + 1;
+            }
+          }
+          dragState.targetIndex = targetIdx;
+
+          slots[startIdx].style.transform = `translateY(${dy}px) scale(1.015)`;
+
+          slots.forEach((el, i) => {
+            if (i === startIdx) return;
+            let shift = 0;
+            if (startIdx < targetIdx && i > startIdx && i <= targetIdx) {
+              shift = -step;
+            } else if (startIdx > targetIdx && i < startIdx && i >= targetIdx) {
+              shift = step;
+            }
+            el.style.transform = shift ? `translateY(${shift}px)` : '';
+          });
+        }
+
+        function finishDrag() {
+          clearLongPressTimer();
+          if (!dragState) return;
+
+          const wasActive = dragState.active;
+          const fromIdx = dragState.startIndex;
+          const toIdx = dragState.targetIndex;
+          dragState = null;
+
+          if (wasActive) {
+            if (fromIdx !== toIdx && toIdx >= 0 && toIdx < countdownList.length) {
+              const moved = countdownList.splice(fromIdx, 1)[0];
+              countdownList.splice(toIdx, 0, moved);
+              persistCountdownList();
+            }
+            renderCountdown();
+          }
+        }
+
+        function startPress(e, clientX, clientY, isTouch) {
+          const slotEl = e.target.closest('.countdown-slot');
+          const barEl = e.target.closest('.countdown-bar');
+          if (!slotEl || !barEl || e.target.closest('button, input, textarea, select')) return;
+
+          const idx = Number(slotEl.getAttribute('data-slot-index'));
+          if (Number.isNaN(idx)) return;
+
+          dragState = {
+            isTouch,
+            startIndex: idx,
+            targetIndex: idx,
+            startX: clientX,
+            startY: clientY,
+            active: false,
+            timer: setTimeout(activateDrag, 350)
+          };
+        }
+
+        box.addEventListener('contextmenu', e => {
+          if (e.target.closest('.countdown-bar')) {
+            e.preventDefault();
+          }
+        });
+
+        box.addEventListener('touchstart', e => {
+          lastTouchTime = Date.now();
+          if (e.touches.length !== 1) {
+            clearLongPressTimer();
+            dragState = null;
+            return;
+          }
+          const t = e.touches[0];
+          startPress(e, t.clientX, t.clientY, true);
+        }, { passive: true });
+
+        document.addEventListener('touchmove', e => {
+          if (!dragState || !dragState.isTouch || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          if (!dragState.active) {
+            if (Math.hypot(t.clientX - dragState.startX, t.clientY - dragState.startY) > 8) {
+              clearLongPressTimer();
+              dragState = null;
+            }
+            return;
+          }
+          e.preventDefault();
+          updateDragPosition(t.clientY);
+        }, { passive: false });
+
+        document.addEventListener('touchend', () => {
+          if (dragState && dragState.isTouch) finishDrag();
+        });
+
+        document.addEventListener('touchcancel', () => {
+          if (dragState && dragState.isTouch) finishDrag();
+        });
+
+        box.addEventListener('mousedown', e => {
+          if (e.button !== 0 || Date.now() - lastTouchTime < 600) return;
+          startPress(e, e.clientX, e.clientY, false);
+        });
+
+        document.addEventListener('mousemove', e => {
+          if (!dragState || dragState.isTouch) return;
+          if (!dragState.active) {
+            if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 8) {
+              clearLongPressTimer();
+              dragState = null;
+            }
+            return;
+          }
+          e.preventDefault();
+          updateDragPosition(e.clientY);
+        });
+
+        document.addEventListener('mouseup', () => {
+          if (dragState && !dragState.isTouch) finishDrag();
+        });
+      }
+
       function ensureCalendarCells(container) {
         if (container.children.length === 42) return;
         const frag = document.createDocumentFragment();
@@ -1501,6 +1733,7 @@
           cell.appendChild(lunarSpan);
 
           cell.addEventListener('click', () => {
+            if (Date.now() < suppressCalClickUntil) return;
             const y = Number(cell.dataset.y);
             const m = Number(cell.dataset.m);
             const d = Number(cell.dataset.d);
@@ -1643,16 +1876,105 @@
         }
       }
 
-      document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      function animateCalendarSlide(enterFromX) {
+        const calDaysEl = document.getElementById('calDays');
+        if (!calDaysEl) return;
+        calDaysEl.style.transition = 'none';
+        calDaysEl.style.transform = `translateX(${enterFromX}px)`;
+        calDaysEl.style.opacity = '0.55';
+        calDaysEl.getBoundingClientRect();
+        requestAnimationFrame(() => {
+          calDaysEl.style.transition = 'transform 0.18s ease, opacity 0.18s ease';
+          calDaysEl.style.transform = 'translateX(0)';
+          calDaysEl.style.opacity = '1';
+        });
+      }
+
+      function goPrevMonth(withSlide) {
         viewMonth--;
         if (viewMonth < 1) { viewMonth = 12; viewYear--; }
         renderCalendar(viewYear, viewMonth);
-      });
+        if (withSlide) animateCalendarSlide(-28);
+      }
 
-      document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      function goNextMonth(withSlide) {
         viewMonth++;
         if (viewMonth > 12) { viewMonth = 1; viewYear++; }
         renderCalendar(viewYear, viewMonth);
+        if (withSlide) animateCalendarSlide(28);
+      }
+
+      /* 日历左右滑动切换月份 */
+      function initCalendarSwipe() {
+        const panel = document.getElementById('calendarPanel');
+        const calDaysEl = document.getElementById('calDays');
+        if (!panel || !calDaysEl) return;
+
+        let calSwipe = null;
+
+        panel.addEventListener('touchstart', e => {
+          if (e.touches.length !== 1 || e.target.closest('.cal-controls')) {
+            calSwipe = null;
+            return;
+          }
+          const t = e.touches[0];
+          calSwipe = {
+            startX: t.clientX,
+            startY: t.clientY,
+            lastDx: 0,
+            direction: null
+          };
+        }, { passive: true });
+
+        panel.addEventListener('touchmove', e => {
+          if (!calSwipe || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          const dx = t.clientX - calSwipe.startX;
+          const dy = t.clientY - calSwipe.startY;
+          calSwipe.lastDx = dx;
+
+          if (calSwipe.direction === null) {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+            calSwipe.direction = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'h' : 'v';
+          }
+
+          if (calSwipe.direction === 'h') {
+            e.preventDefault();
+            const offset = Math.max(-68, Math.min(68, dx * 0.42));
+            calDaysEl.style.transition = 'none';
+            calDaysEl.style.transform = `translateX(${offset}px)`;
+          }
+        }, { passive: false });
+
+        function handleSwipeEnd() {
+          if (!calSwipe) return;
+          const wasHorizontal = calSwipe.direction === 'h';
+          const dx = calSwipe.lastDx;
+          calSwipe = null;
+
+          if (!wasHorizontal) return;
+          suppressCalClickUntil = Date.now() + 300;
+
+          if (dx <= -45) {
+            goNextMonth(true);
+          } else if (dx >= 45) {
+            goPrevMonth(true);
+          } else {
+            calDaysEl.style.transition = 'transform 0.16s ease';
+            calDaysEl.style.transform = 'translateX(0)';
+          }
+        }
+
+        panel.addEventListener('touchend', handleSwipeEnd);
+        panel.addEventListener('touchcancel', handleSwipeEnd);
+      }
+
+      document.getElementById('prevMonthBtn').addEventListener('click', () => {
+        goPrevMonth(false);
+      });
+
+      document.getElementById('nextMonthBtn').addEventListener('click', () => {
+        goNextMonth(false);
       });
 
       document.getElementById('currMonthBtn').addEventListener('click', () => {
@@ -1704,6 +2026,8 @@
       renderDateDetail(selectedDate);
       renderCalendar(viewYear, viewMonth);
       renderCountdown();
+      initCountdownReorder();
+      initCalendarSwipe();
       loadLunarAsync();
     })();
   </script>
