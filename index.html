@@ -491,6 +491,9 @@
         background: var(--sky-soft);
         border-color: rgba(61, 152, 181, 0.45);
       }
+      .countdown-num-btn:hover {
+        background-color: rgba(38, 111, 136, 0.08);
+      }
     }
 
     .cal-cell.other-month {
@@ -648,6 +651,24 @@
       line-height: 1;
       color: var(--warm-amber);
       font-variant-numeric: tabular-nums;
+      padding: 2px 0;
+      border-radius: 4px;
+    }
+
+    .countdown-num-btn {
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.15s, transform 0.12s;
+    }
+
+    .countdown-num-btn:active {
+      transform: scale(0.94);
+      background-color: rgba(38, 111, 136, 0.14);
+    }
+
+    .countdown-num-btn:focus-visible {
+      outline: 1.5px solid var(--sky-cyan);
+      outline-offset: 2px;
     }
 
     .countdown-left.is-today strong {
@@ -755,6 +776,166 @@
 
     .countdown-clear-btn {
       color: #b54538;
+    }
+
+    /* 彩虹7色字体颜色选择弹窗 */
+    .color-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(36, 52, 61, 0.38);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+      backdrop-filter: blur(2px);
+    }
+
+    .color-modal-backdrop.show {
+      display: flex;
+    }
+
+    .color-modal {
+      width: min(350px, 100%);
+      background: var(--card-bg);
+      border: 2px solid var(--ocean-teal);
+      border-radius: 4px;
+      box-shadow: 0 14px 36px rgba(36, 52, 61, 0.22);
+      padding: 14px 16px;
+      animation: colorModalIn 0.16s ease-out;
+    }
+
+    @keyframes colorModalIn {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .color-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 9px;
+      border-bottom: 2px double var(--gold-border);
+      margin-bottom: 12px;
+    }
+
+    .color-modal-title {
+      font-size: 16px;
+      font-weight: bold;
+      color: var(--ocean-teal);
+      letter-spacing: 1px;
+    }
+
+    .color-modal-title::before {
+      content: "✦ ";
+      color: var(--warm-amber);
+      font-size: 13px;
+    }
+
+    .color-modal-close {
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--gold-border);
+      background: var(--card-inner);
+      color: var(--ink-sub);
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .color-modal-preview {
+      text-align: center;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      background: var(--card-inner);
+      border: 1px dashed var(--gold-border);
+      border-radius: 3px;
+      font-size: 14px;
+      color: var(--ink-sub);
+    }
+
+    .color-modal-preview strong {
+      font-size: 24px;
+      margin: 0 6px;
+      font-variant-numeric: tabular-nums;
+      vertical-align: -2px;
+    }
+
+    .color-swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .color-swatch-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 2px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.12s;
+    }
+
+    .color-swatch-btn:hover {
+      background: var(--card-inner);
+      border-color: var(--gold-border);
+    }
+
+    .color-swatch-btn:active {
+      transform: scale(0.93);
+    }
+
+    .color-swatch-btn.is-active {
+      background: var(--sky-soft);
+      border-color: var(--ocean-teal);
+    }
+
+    .color-swatch-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid #fcfbf7;
+      box-shadow: 0 0 0 1px rgba(36, 52, 61, 0.2), 0 2px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    .color-swatch-btn.is-active .color-swatch-dot {
+      box-shadow: 0 0 0 2px var(--ocean-teal), 0 2px 6px rgba(0, 0, 0, 0.18);
+    }
+
+    .color-swatch-name {
+      font-size: 11.5px;
+      color: var(--ink-sub);
+      line-height: 1;
+    }
+
+    .color-swatch-btn.is-active .color-swatch-name {
+      color: var(--ocean-teal);
+      font-weight: bold;
+    }
+
+    .color-modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--gold-border);
     }
 
     .status-msg {
@@ -1055,6 +1236,22 @@
     </div>
   </div>
 
+  <!-- 彩虹7色字体颜色选择弹窗 -->
+  <div class="color-modal-backdrop" id="colorModalBackdrop" aria-hidden="true">
+    <div class="color-modal" role="dialog" aria-modal="true" aria-labelledby="colorModalTitle">
+      <div class="color-modal-header">
+        <span class="color-modal-title" id="colorModalTitle">选择数字颜色</span>
+        <button type="button" class="color-modal-close" id="colorModalCloseBtn" aria-label="关闭">✕</button>
+      </div>
+      <div class="color-modal-preview" id="colorModalPreview"></div>
+      <div class="color-swatch-grid" id="colorSwatchGrid"></div>
+      <div class="color-modal-footer">
+        <button type="button" class="cal-btn" id="colorResetBtn">恢复默认</button>
+        <button type="button" class="cal-btn" id="colorCancelBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -1066,6 +1263,16 @@
         '情人节', '愚人节', '母亲节', '父亲节',
         '万圣节前夜', '万圣节', '感恩节', '平安夜', '圣诞节'
       ]);
+      const RAINBOW_COLORS = [
+        { name: '红', hex: '#d6362c' },
+        { name: '橙', hex: '#e0721b' },
+        { name: '黄', hex: '#cfa014' },
+        { name: '绿', hex: '#2b8e5e' },
+        { name: '青', hex: '#1898a8' },
+        { name: '蓝', hex: '#2166c2' },
+        { name: '紫', hex: '#8045b5' }
+      ];
+      const ALLOWED_COLOR_SET = new Set(RAINBOW_COLORS.map(c => c.hex));
       const STORAGE_COUNTDOWN_KEY = 'suishi_countdown_v1';
       const STORAGE_COUNTDOWN_LIST_KEY = 'suishi_countdown_list_v1';
       const STORAGE_LUNAR_CACHE_KEY = 'suishi_lunar_cache_v1';
@@ -1078,6 +1285,9 @@
       let countdownList = loadCountdownList();
       let lunarCache = loadLunarCache();
       let openEditorIndex = -1;
+      let activeColorSlotIndex = -1;
+      let activeColorPreviewText = '';
+      let activeColorNoteName = '';
       let suppressCalClickUntil = 0;
 
       function escapeHtml(str) {
@@ -1086,9 +1296,13 @@
         });
       }
 
+      function sanitizeColor(color) {
+        return typeof color === 'string' && ALLOWED_COLOR_SET.has(color) ? color : '';
+      }
+
       function defaultSlotState(index) {
-        if (index === 0) return { mode: 'auto', name: '', dateStr: '' };
-        return { mode: 'empty', name: '', dateStr: '' };
+        if (index === 0) return { mode: 'auto', name: '', dateStr: '', color: '' };
+        return { mode: 'empty', name: '', dateStr: '', color: '' };
       }
 
       function normalizeSlotState(item, index) {
@@ -1097,7 +1311,8 @@
         return {
           mode,
           name: typeof item.name === 'string' ? item.name : '',
-          dateStr: typeof item.dateStr === 'string' ? item.dateStr : ''
+          dateStr: typeof item.dateStr === 'string' ? item.dateStr : '',
+          color: sanitizeColor(item.color)
         };
       }
 
@@ -1392,6 +1607,94 @@
         return list;
       }
 
+      /* 彩虹7色弹窗控制 */
+      function renderColorModalContent() {
+        if (activeColorSlotIndex < 0 || activeColorSlotIndex >= countdownList.length) return;
+        const slotState = countdownList[activeColorSlotIndex];
+        const currentHex = sanitizeColor(slotState.color);
+        const previewEl = document.getElementById('colorModalPreview');
+        const gridEl = document.getElementById('colorSwatchGrid');
+
+        const previewColorStyle = currentHex ? ` style="color: ${currentHex};"` : ' style="color: var(--warm-amber);"';
+        const noteLabel = activeColorNoteName ? `${escapeHtml(activeColorNoteName)}：` : '';
+        previewEl.innerHTML = `${noteLabel}当前预览 <strong${previewColorStyle}>${escapeHtml(activeColorPreviewText)}</strong>`;
+
+        gridEl.innerHTML = RAINBOW_COLORS.map(c => {
+          const isActive = currentHex === c.hex;
+          return `
+            <button type="button" class="color-swatch-btn${isActive ? ' is-active' : ''}" data-color="${c.hex}" aria-label="${c.name}色">
+              <span class="color-swatch-dot" style="background-color: ${c.hex};"></span>
+              <span class="color-swatch-name">${c.name}</span>
+            </button>
+          `;
+        }).join('');
+
+        gridEl.querySelectorAll('.color-swatch-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const chosenHex = btn.getAttribute('data-color');
+            if (!ALLOWED_COLOR_SET.has(chosenHex)) return;
+            const slot = countdownList[activeColorSlotIndex];
+            saveCountdownSlot(activeColorSlotIndex, {
+              ...slot,
+              color: chosenHex
+            });
+            closeColorModal();
+            renderCountdown();
+          });
+        });
+      }
+
+      function openColorModal(slotIndex, previewText, noteName) {
+        activeColorSlotIndex = slotIndex;
+        activeColorPreviewText = previewText || '';
+        activeColorNoteName = noteName || '';
+        renderColorModalContent();
+        const backdrop = document.getElementById('colorModalBackdrop');
+        backdrop.classList.add('show');
+        backdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeColorModal() {
+        activeColorSlotIndex = -1;
+        const backdrop = document.getElementById('colorModalBackdrop');
+        backdrop.classList.remove('show');
+        backdrop.setAttribute('aria-hidden', 'true');
+      }
+
+      function initColorModal() {
+        const backdrop = document.getElementById('colorModalBackdrop');
+        const closeBtn = document.getElementById('colorModalCloseBtn');
+        const cancelBtn = document.getElementById('colorCancelBtn');
+        const resetBtn = document.getElementById('colorResetBtn');
+
+        closeBtn.addEventListener('click', closeColorModal);
+        cancelBtn.addEventListener('click', closeColorModal);
+
+        resetBtn.addEventListener('click', () => {
+          if (activeColorSlotIndex >= 0 && activeColorSlotIndex < countdownList.length) {
+            const slot = countdownList[activeColorSlotIndex];
+            saveCountdownSlot(activeColorSlotIndex, {
+              ...slot,
+              color: ''
+            });
+            closeColorModal();
+            renderCountdown();
+          }
+        });
+
+        backdrop.addEventListener('click', e => {
+          if (e.target === backdrop) {
+            closeColorModal();
+          }
+        });
+
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && backdrop.classList.contains('show')) {
+            closeColorModal();
+          }
+        });
+      }
+
       function buildCountdownSlotHtml(slotState, slotIndex, todayMidnight, festivals) {
         let targetName = '';
         let targetDateStr = '';
@@ -1423,6 +1726,8 @@
         }
 
         const isEmpty = !targetDateStr;
+        const safeColor = sanitizeColor(slotState.color);
+        const colorStyle = safeColor ? ` style="color: ${safeColor};"` : '';
         let leftHtml = '';
         let rightNoteHtml = '';
 
@@ -1433,13 +1738,15 @@
           const targetDate = parseYmdLocal(targetDateStr) || todayMidnight;
           const diffDays = Math.round((targetDate - todayMidnight) / 86400000);
           const mdLabel = `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
+          const displayNum = diffDays === 0 ? '今日' : String(Math.abs(diffDays));
+          const numAttrs = `class="countdown-num-btn" role="button" tabindex="0" data-num="${escapeHtml(displayNum)}" data-name="${escapeHtml(targetName)}" title="点击选择数字颜色"${colorStyle}`;
 
           if (diffDays > 0) {
-            leftHtml = `<div class="countdown-left">还剩<strong>${diffDays}</strong>天</div>`;
+            leftHtml = `<div class="countdown-left">还剩<strong ${numAttrs}>${diffDays}</strong>天</div>`;
           } else if (diffDays === 0) {
-            leftHtml = `<div class="countdown-left is-today">就是<strong>今日</strong></div>`;
+            leftHtml = `<div class="countdown-left is-today">就是<strong ${numAttrs}>今日</strong></div>`;
           } else {
-            leftHtml = `<div class="countdown-left">已过<strong>${Math.abs(diffDays)}</strong>天</div>`;
+            leftHtml = `<div class="countdown-left">已过<strong ${numAttrs}>${Math.abs(diffDays)}</strong>天</div>`;
           }
 
           rightNoteHtml = `
@@ -1490,6 +1797,25 @@
         box.querySelectorAll('.countdown-slot').forEach(slotEl => {
           const idx = Number(slotEl.getAttribute('data-slot-index'));
 
+          const numBtn = slotEl.querySelector('.countdown-num-btn');
+          if (numBtn) {
+            const handleOpenColor = e => {
+              e.stopPropagation();
+              openColorModal(
+                idx,
+                numBtn.getAttribute('data-num') || '',
+                numBtn.getAttribute('data-name') || ''
+              );
+            };
+            numBtn.addEventListener('click', handleOpenColor);
+            numBtn.addEventListener('keydown', e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleOpenColor(e);
+              }
+            });
+          }
+
           slotEl.querySelector('.countdown-toggle-btn').addEventListener('click', () => {
             openEditorIndex = openEditorIndex === idx ? -1 : idx;
             renderCountdown();
@@ -1503,7 +1829,7 @@
 
             if (!dt) {
               if (!txt) {
-                saveCountdownSlot(idx, { mode: 'empty', name: '', dateStr: '' });
+                saveCountdownSlot(idx, { mode: 'empty', name: '', dateStr: '', color: '' });
                 openEditorIndex = -1;
                 renderCountdown();
               } else {
@@ -1515,14 +1841,15 @@
             saveCountdownSlot(idx, {
               mode: 'custom',
               name: txt || '记事目标日',
-              dateStr: dt
+              dateStr: dt,
+              color: countdownList[idx].color || ''
             });
             openEditorIndex = -1;
             renderCountdown();
           });
 
           slotEl.querySelector('.countdown-clear-btn').addEventListener('click', () => {
-            saveCountdownSlot(idx, { mode: 'empty', name: '', dateStr: '' });
+            saveCountdownSlot(idx, { mode: 'empty', name: '', dateStr: '', color: '' });
             openEditorIndex = -1;
             renderCountdown();
           });
@@ -1638,7 +1965,7 @@
         function startPress(e, clientX, clientY, isTouch) {
           const slotEl = e.target.closest('.countdown-slot');
           const barEl = e.target.closest('.countdown-bar');
-          if (!slotEl || !barEl || e.target.closest('button, input, textarea, select')) return;
+          if (!slotEl || !barEl || e.target.closest('button, input, textarea, select, .countdown-num-btn')) return;
 
           const idx = Number(slotEl.getAttribute('data-slot-index'));
           if (Number.isNaN(idx)) return;
@@ -2023,6 +2350,7 @@
         tryLoad();
       }
 
+      initColorModal();
       renderDateDetail(selectedDate);
       renderCalendar(viewYear, viewMonth);
       renderCountdown();
