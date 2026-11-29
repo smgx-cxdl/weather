@@ -649,7 +649,7 @@
       text-align: center;
       font-size: 26px;
       line-height: 1;
-      color: var(--warm-amber);
+      color: #000000;
       font-variant-numeric: tabular-nums;
       padding: 2px 0;
       border-radius: 4px;
@@ -660,6 +660,10 @@
       outline: none;
       -webkit-tap-highlight-color: transparent;
       transition: background-color 0.15s, transform 0.12s;
+    }
+
+    .countdown-num-btn.has-custom-color {
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.14);
     }
 
     .countdown-num-btn:focus {
@@ -879,6 +883,10 @@
       vertical-align: -2px;
     }
 
+    .color-modal-preview strong.has-custom-color {
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.14);
+    }
+
     .color-swatch-grid {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -921,7 +929,7 @@
       height: 26px;
       border-radius: 50%;
       border: 2px solid #fcfbf7;
-      box-shadow: 0 0 0 1px rgba(36, 52, 61, 0.2), 0 2px 4px rgba(0, 0, 0, 0.12);
+      box-shadow: 0 0 0 1px rgba(36, 52, 61, 0.18), 0 2px 5px rgba(0, 0, 0, 0.14);
     }
 
     .color-swatch-btn.is-active .color-swatch-dot {
@@ -1249,7 +1257,7 @@
     </div>
   </div>
 
-  <!-- 彩虹7色字体颜色选择弹窗 -->
+  <!-- 高亮彩虹7色字体颜色选择弹窗 -->
   <div class="color-modal-backdrop" id="colorModalBackdrop" aria-hidden="true">
     <div class="color-modal" role="dialog" aria-modal="true" aria-labelledby="colorModalTitle">
       <div class="color-modal-header">
@@ -1277,13 +1285,13 @@
         '万圣节前夜', '万圣节', '感恩节', '平安夜', '圣诞节'
       ]);
       const RAINBOW_COLORS = [
-        { name: '红', hex: '#d6362c' },
-        { name: '橙', hex: '#e0721b' },
-        { name: '黄', hex: '#cfa014' },
-        { name: '绿', hex: '#2b8e5e' },
-        { name: '青', hex: '#1898a8' },
-        { name: '蓝', hex: '#2166c2' },
-        { name: '紫', hex: '#8045b5' }
+        { name: '红', hex: '#ff2e2e' },
+        { name: '橙', hex: '#ff7b00' },
+        { name: '黄', hex: '#ffc400' },
+        { name: '绿', hex: '#00c853' },
+        { name: '青', hex: '#00c8dc' },
+        { name: '蓝', hex: '#1f7aff' },
+        { name: '紫', hex: '#a135ff' }
       ];
       const ALLOWED_COLOR_SET = new Set(RAINBOW_COLORS.map(c => c.hex));
       const STORAGE_COUNTDOWN_KEY = 'suishi_countdown_v1';
@@ -1620,7 +1628,7 @@
         return list;
       }
 
-      /* 彩虹7色弹窗控制 */
+      /* 高亮彩虹7色弹窗控制 */
       function renderColorModalContent() {
         if (activeColorSlotIndex < 0 || activeColorSlotIndex >= countdownList.length) return;
         const slotState = countdownList[activeColorSlotIndex];
@@ -1628,9 +1636,11 @@
         const previewEl = document.getElementById('colorModalPreview');
         const gridEl = document.getElementById('colorSwatchGrid');
 
-        const previewColorStyle = currentHex ? ` style="color: ${currentHex};"` : ' style="color: var(--warm-amber);"';
+        const defaultPreviewColor = activeColorPreviewText === '今日' ? 'var(--jade-green)' : '#000000';
+        const previewCls = currentHex ? ' class="has-custom-color"' : '';
+        const previewColorStyle = currentHex ? ` style="color: ${currentHex};"` : ` style="color: ${defaultPreviewColor};"`;
         const noteLabel = activeColorNoteName ? `${escapeHtml(activeColorNoteName)}：` : '';
-        previewEl.innerHTML = `${noteLabel}当前预览 <strong${previewColorStyle}>${escapeHtml(activeColorPreviewText)}</strong>`;
+        previewEl.innerHTML = `${noteLabel}当前预览 <strong${previewCls}${previewColorStyle}>${escapeHtml(activeColorPreviewText)}</strong>`;
 
         gridEl.innerHTML = RAINBOW_COLORS.map(c => {
           const isActive = currentHex === c.hex;
@@ -1741,6 +1751,7 @@
         const isEmpty = !targetDateStr;
         const safeColor = sanitizeColor(slotState.color);
         const colorStyle = safeColor ? ` style="color: ${safeColor};"` : '';
+        const customClass = safeColor ? ' has-custom-color' : '';
         let leftHtml = '';
         let rightNoteHtml = '';
 
@@ -1752,7 +1763,7 @@
           const diffDays = Math.round((targetDate - todayMidnight) / 86400000);
           const mdLabel = `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
           const displayNum = diffDays === 0 ? '今日' : String(Math.abs(diffDays));
-          const numAttrs = `class="countdown-num-btn" role="button" tabindex="0" data-num="${escapeHtml(displayNum)}" data-name="${escapeHtml(targetName)}" title="点击选择数字颜色"${colorStyle}`;
+          const numAttrs = `class="countdown-num-btn${customClass}" role="button" tabindex="0" data-num="${escapeHtml(displayNum)}" data-name="${escapeHtml(targetName)}" title="点击选择数字颜色"${colorStyle}`;
 
           if (diffDays > 0) {
             leftHtml = `<div class="countdown-left">还剩<strong ${numAttrs}>${diffDays}</strong>天</div>`;
