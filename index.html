@@ -1642,6 +1642,7 @@
 
         monthBox.innerHTML = buildMonthProgressHtml(y, m, d);
         yearBox.innerHTML = buildYearProgressHtml(y, m, d);
+        renderCountdown();
       }
 
       function formatYmd(dateObj) {
@@ -1727,7 +1728,7 @@
         const previewEl = document.getElementById('colorModalPreview');
         const gridEl = document.getElementById('colorSwatchGrid');
 
-        const defaultPreviewColor = activeColorPreviewText === '今日' ? 'var(--jade-green)' : '#000000';
+        const defaultPreviewColor = (activeColorPreviewText === '今日' || activeColorPreviewText === '当天') ? 'var(--jade-green)' : '#000000';
         const previewCls = currentHex ? ' class="has-custom-color"' : '';
         const previewColorStyle = currentHex ? ` style="color: ${currentHex};"` : ` style="color: ${defaultPreviewColor};"`;
         const noteLabel = activeColorNoteName ? `${escapeHtml(activeColorNoteName)}：` : '';
@@ -1809,7 +1810,8 @@
         });
       }
 
-      function buildCountdownSlotHtml(slotState, slotIndex, todayMidnight, festivals) {
+      function buildCountdownSlotHtml(slotState, slotIndex, baseDate, festivals) {
+        const dayWord = formatYmd(baseDate) === formatYmd(new Date()) ? '今日' : '当天';
         let targetName = '';
         let targetDateStr = '';
 
@@ -1833,7 +1835,7 @@
             targetName = festivals[0].name;
             targetDateStr = festivals[0].dateStr;
           } else {
-            const nextYear = new Date(todayMidnight.getFullYear() + 1, 0, 1);
+            const nextYear = new Date(baseDate.getFullYear() + 1, 0, 1);
             targetName = '元旦';
             targetDateStr = formatYmd(nextYear);
           }
@@ -1850,18 +1852,18 @@
           leftHtml = `<div class="countdown-left">${slotIndex >= 3 ? '已过' : '还剩'}<strong class="is-blank" aria-hidden="true">&nbsp;</strong>天</div>`;
           rightNoteHtml = `<div class="countdown-note"></div>`;
         } else {
-          const targetDate = parseYmdLocal(targetDateStr) || todayMidnight;
-          const diffDays = Math.round((targetDate - todayMidnight) / 86400000);
-          const mdLabel = diffDays < 0 && targetDate.getFullYear() !== todayMidnight.getFullYear()
+          const targetDate = parseYmdLocal(targetDateStr) || baseDate;
+          const diffDays = Math.round((targetDate - baseDate) / 86400000);
+          const mdLabel = diffDays < 0 && targetDate.getFullYear() !== baseDate.getFullYear()
             ? `${targetDate.getFullYear()}/${targetDate.getMonth() + 1}/${targetDate.getDate()}`
             : `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
-          const displayNum = diffDays === 0 ? '今日' : String(Math.abs(diffDays));
+          const displayNum = diffDays === 0 ? dayWord : String(Math.abs(diffDays));
           const numAttrs = `class="countdown-num-btn${customClass}" role="button" tabindex="0" data-num="${escapeHtml(displayNum)}" data-name="${escapeHtml(targetName)}" title="点击选择数字颜色"${colorStyle}`;
 
           if (diffDays > 0) {
             leftHtml = `<div class="countdown-left">还剩<strong ${numAttrs}>${diffDays}</strong>天</div>`;
           } else if (diffDays === 0) {
-            leftHtml = `<div class="countdown-left is-today">就是<strong ${numAttrs}>今日</strong></div>`;
+            leftHtml = `<div class="countdown-left is-today">就是<strong ${numAttrs}>${dayWord}</strong></div>`;
           } else {
             leftHtml = `<div class="countdown-left">已过<strong ${numAttrs}>${Math.abs(diffDays)}</strong>天</div>`;
           }
@@ -1908,7 +1910,7 @@
         const festivals = getUpcomingFestivals();
 
         box.innerHTML = countdownList
-          .map((slotState, idx) => buildCountdownSlotHtml(slotState, idx, todayMidnight, festivals))
+          .map((slotState, idx) => buildCountdownSlotHtml(slotState, idx, selectedDate, festivals))
           .join('');
 
         box.querySelectorAll('.countdown-slot').forEach(slotEl => {
