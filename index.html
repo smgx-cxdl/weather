@@ -1199,6 +1199,56 @@
         font-size: 9px;
       }
     }
+
+    /* 记事 6 行紧凑排布 */
+    .panel-countdown { padding-top: 6px; padding-bottom: 6px; }
+    .countdown-slot + .countdown-slot { margin-top: 3px; padding-top: 3px; }
+    .countdown-bar { min-height: 30px; }
+    .countdown-left strong { font-size: 23px; padding: 0; }
+    .countdown-left.is-today strong { font-size: 19px; }
+    .panel-countdown .cal-btn { padding-top: 1px; padding-bottom: 1px; }
+    .countdown-date-tag { width: auto; min-width: 4.6em; }
+    @media (max-width: 520px) {
+      .panel-countdown { padding-top: 4px; padding-bottom: 4px; }
+      .countdown-slot + .countdown-slot { margin-top: 1px; padding-top: 1px; }
+      .countdown-bar { min-height: 23px; }
+      .countdown-left strong { font-size: 19px; }
+      .countdown-left.is-today strong { font-size: 16px; }
+      .panel-countdown .cal-btn { padding-top: 0; padding-bottom: 0; line-height: 19px; }
+    }
+
+    /* 日期七色高亮 */
+    .cal-cell.has-mark,
+    .cal-cell.has-mark:hover {
+      background: var(--mark-bg);
+      border-color: var(--mark-bg);
+    }
+    .cal-cell.has-mark.other-month { opacity: 0.5; }
+    .cal-cell.has-mark .cal-solar,
+    .cal-cell.has-mark .cal-lunar {
+      color: var(--mark-fg) !important;
+    }
+    .cal-cell.has-mark .cal-lunar.is-statutory {
+      background: transparent !important;
+    }
+    .cal-cell.has-mark.today { box-shadow: inset 0 0 0 2px #fcfbf7, 0 0 0 2px var(--ocean-teal); }
+    .cal-cell.has-mark.selected { box-shadow: inset 0 0 0 2px #fcfbf7, 0 0 0 2px var(--jade-green); }
+
+    .day-note-input {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      padding: 7px 9px;
+      margin-bottom: 12px;
+      font-family: inherit;
+      font-size: 16px;
+      color: var(--ink-main);
+      background: var(--card-bg);
+      border: 1px solid var(--dark-border);
+      border-radius: 3px;
+      outline: none;
+    }
+    .day-note-input:focus { border-color: var(--sky-cyan); }
   </style>
 </head>
 <body>
@@ -1250,9 +1300,7 @@
           </section>
         </main>
 
-        <footer class="footer">
-          ✦ 中国农历与节气本地推演 · 左右滑动月历换月 · 长按记事栏可拖动调序 ✦
-        </footer>
+        <div style="height: 12px;" aria-hidden="true"></div>
       </div>
     </div>
   </div>
@@ -1269,6 +1317,23 @@
       <div class="color-modal-footer">
         <button type="button" class="cal-btn" id="colorResetBtn">恢复默认</button>
         <button type="button" class="cal-btn" id="colorCancelBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 日期事项弹窗 -->
+  <div class="color-modal-backdrop" id="dayModalBackdrop" aria-hidden="true">
+    <div class="color-modal" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+      <div class="color-modal-header">
+        <span class="color-modal-title" id="dayModalTitle">日期事项</span>
+        <button type="button" class="color-modal-close" id="dayModalCloseBtn" aria-label="关闭">✕</button>
+      </div>
+      <textarea class="day-note-input" id="dayNoteInput" maxlength="200" placeholder="这天是什么事（仅存本地）"></textarea>
+      <div class="color-swatch-grid" id="daySwatchGrid"></div>
+      <div class="color-modal-footer">
+        <button type="button" class="cal-btn countdown-clear-btn" id="dayDeleteBtn">删除</button>
+        <button type="button" class="cal-btn" id="dayCancelBtn">关闭</button>
+        <button type="button" class="cal-btn" id="daySaveBtn">保存</button>
       </div>
     </div>
   </div>
@@ -1297,7 +1362,9 @@
       const STORAGE_COUNTDOWN_KEY = 'suishi_countdown_v1';
       const STORAGE_COUNTDOWN_LIST_KEY = 'suishi_countdown_list_v1';
       const STORAGE_LUNAR_CACHE_KEY = 'suishi_lunar_cache_v1';
-      const COUNTDOWN_SLOT_COUNT = 3;
+      const COUNTDOWN_SLOT_COUNT = 6;
+      const STORAGE_DAY_MARKS_KEY = 'suishi_day_marks_v1';
+      const DEFAULT_MARK_COLOR = '#1f7aff';
 
       const now = new Date();
       let viewYear = now.getFullYear();
@@ -1354,15 +1421,13 @@
           if (legacyRaw) {
             const legacyParsed = JSON.parse(legacyRaw);
             if (legacyParsed && typeof legacyParsed === 'object') {
-              return [
-                normalizeSlotState(legacyParsed, 0),
-                defaultSlotState(1),
-                defaultSlotState(2)
-              ];
+              return Array.from({ length: COUNTDOWN_SLOT_COUNT }, (_, i) =>
+                i === 0 ? normalizeSlotState(legacyParsed, 0) : defaultSlotState(i)
+              );
             }
           }
         } catch (e) {}
-        return [defaultSlotState(0), defaultSlotState(1), defaultSlotState(2)];
+        return Array.from({ length: COUNTDOWN_SLOT_COUNT }, (_, i) => defaultSlotState(i));
       }
 
       function persistCountdownList() {
@@ -1756,12 +1821,14 @@
         let rightNoteHtml = '';
 
         if (isEmpty) {
-          leftHtml = `<div class="countdown-left">还剩<strong class="is-blank" aria-hidden="true">&nbsp;</strong>天</div>`;
+          leftHtml = `<div class="countdown-left">${slotIndex >= 3 ? '已过' : '还剩'}<strong class="is-blank" aria-hidden="true">&nbsp;</strong>天</div>`;
           rightNoteHtml = `<div class="countdown-note"></div>`;
         } else {
           const targetDate = parseYmdLocal(targetDateStr) || todayMidnight;
           const diffDays = Math.round((targetDate - todayMidnight) / 86400000);
-          const mdLabel = `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
+          const mdLabel = diffDays < 0 && targetDate.getFullYear() !== todayMidnight.getFullYear()
+            ? `${targetDate.getFullYear()}/${targetDate.getMonth() + 1}/${targetDate.getDate()}`
+            : `${targetDate.getMonth() + 1}月${targetDate.getDate()}日`;
           const displayNum = diffDays === 0 ? '今日' : String(Math.abs(diffDays));
           const numAttrs = `class="countdown-num-btn${customClass}" role="button" tabindex="0" data-num="${escapeHtml(displayNum)}" data-name="${escapeHtml(targetName)}" title="点击选择数字颜色"${colorStyle}`;
 
@@ -2068,6 +2135,93 @@
         });
       }
 
+      /* 日期高亮与事项 */
+      let dayMarks = loadDayMarks();
+      let activeDayKey = '';
+      let activeDayColor = '';
+
+      function loadDayMarks() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_DAY_MARKS_KEY) || '{}');
+          if (parsed && typeof parsed === 'object') return parsed;
+        } catch (e) {}
+        return {};
+      }
+
+      function persistDayMarks() {
+        try {
+          localStorage.setItem(STORAGE_DAY_MARKS_KEY, JSON.stringify(dayMarks));
+        } catch (e) {
+          alert('保存失败：浏览器不允许本地存储（如无痕模式）');
+        }
+      }
+
+      function renderDaySwatches() {
+        const grid = document.getElementById('daySwatchGrid');
+        grid.innerHTML = RAINBOW_COLORS.map(c => `
+          <button type="button" class="color-swatch-btn${activeDayColor === c.hex ? ' is-active' : ''}" data-color="${c.hex}" aria-label="${c.name}色" aria-pressed="${activeDayColor === c.hex}">
+            <span class="color-swatch-dot" style="background-color: ${c.hex};"></span>
+            <span class="color-swatch-name">${c.name}</span>
+          </button>`).join('');
+      }
+
+      function openDayModal(dateObj) {
+        activeDayKey = formatYmd(dateObj);
+        const mark = dayMarks[activeDayKey] || {};
+        activeDayColor = sanitizeColor(mark.color);
+        document.getElementById('dayModalTitle').textContent =
+          `${dateObj.getFullYear()}年${dateObj.getMonth() + 1}月${dateObj.getDate()}日 ${WEEKDAYS[dateObj.getDay()]}`;
+        document.getElementById('dayNoteInput').value = typeof mark.text === 'string' ? mark.text : '';
+        document.getElementById('dayDeleteBtn').style.display = dayMarks[activeDayKey] ? '' : 'none';
+        renderDaySwatches();
+        const backdrop = document.getElementById('dayModalBackdrop');
+        backdrop.classList.add('show');
+        backdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeDayModal() {
+        document.getElementById('dayNoteInput').blur();
+        const backdrop = document.getElementById('dayModalBackdrop');
+        backdrop.classList.remove('show');
+        backdrop.setAttribute('aria-hidden', 'true');
+      }
+
+      function initDayModal() {
+        const backdrop = document.getElementById('dayModalBackdrop');
+        document.getElementById('dayModalCloseBtn').addEventListener('click', closeDayModal);
+        document.getElementById('dayCancelBtn').addEventListener('click', closeDayModal);
+        backdrop.addEventListener('click', e => { if (e.target === backdrop) closeDayModal(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDayModal(); });
+
+        document.getElementById('daySwatchGrid').addEventListener('click', e => {
+          const btn = e.target.closest('.color-swatch-btn');
+          if (!btn) return;
+          const hex = btn.getAttribute('data-color');
+          activeDayColor = activeDayColor === hex ? '' : hex;
+          renderDaySwatches();
+        });
+
+        document.getElementById('daySaveBtn').addEventListener('click', () => {
+          const text = document.getElementById('dayNoteInput').value.trim();
+          if (!text && !activeDayColor) {
+            delete dayMarks[activeDayKey];
+          } else {
+            dayMarks[activeDayKey] = { color: activeDayColor || DEFAULT_MARK_COLOR, text };
+          }
+          persistDayMarks();
+          closeDayModal();
+          renderCalendar(viewYear, viewMonth);
+        });
+
+        document.getElementById('dayDeleteBtn').addEventListener('click', () => {
+          if (!confirm('删除这一天的高亮和事项？')) return;
+          delete dayMarks[activeDayKey];
+          persistDayMarks();
+          closeDayModal();
+          renderCalendar(viewYear, viewMonth);
+        });
+      }
+
       function ensureCalendarCells(container) {
         if (container.children.length === 42) return;
         const frag = document.createDocumentFragment();
@@ -2097,6 +2251,7 @@
             }
             renderDateDetail(selectedDate);
             renderCalendar(viewYear, viewMonth);
+            openDayModal(selectedDate);
           });
 
           frag.appendChild(cell);
@@ -2196,7 +2351,11 @@
             ? 'is-long is-extra-long'
             : (lunarText.length >= 5 ? 'is-long' : '');
 
+          const mark = dayMarks[formatYmd(cellDate)];
+          const markColor = mark ? sanitizeColor(mark.color) : '';
+
           const nextCellClass = 'cal-cell' +
+            (markColor ? ' has-mark' : '') +
             (isOther ? ' other-month' : '') +
             (isToday ? ' today' : '') +
             (isSelected && !isToday ? ' selected' : '') +
@@ -2217,6 +2376,12 @@
           cell.dataset.other = isOther ? '1' : '0';
 
           if (cell.className !== nextCellClass) cell.className = nextCellClass;
+          if (markColor) {
+            cell.style.setProperty('--mark-bg', markColor);
+            const darkText = markColor === '#ffc400' || markColor === '#00c8dc' || markColor === '#00c853';
+            cell.style.setProperty('--mark-fg', darkText ? '#14252d' : '#ffffff');
+          }
+          cell.title = mark && mark.text ? mark.text : '';
           if (solarSpan.textContent !== solarText) solarSpan.textContent = solarText;
           if (lunarSpan.className !== nextLunarClass) lunarSpan.className = nextLunarClass;
           if (lunarSpan.textContent !== displayLunar) lunarSpan.textContent = displayLunar;
@@ -2376,6 +2541,7 @@
       }
 
       initColorModal();
+      initDayModal();
       renderDateDetail(selectedDate);
       renderCalendar(viewYear, viewMonth);
       renderCountdown();
