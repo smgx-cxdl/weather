@@ -1279,6 +1279,8 @@
       padding-top: 4px;
       border-top: 2px solid var(--ocean-teal);
     }
+    .countdown-left strong.is-past { color: #a6b0b5; }
+    .countdown-date-tag { margin-left: 5px; }
   </style>
 </head>
 <body>
@@ -1870,7 +1872,7 @@
           } else if (diffDays === 0) {
             leftHtml = `<div class="countdown-left is-today">就是<strong ${numAttrs}>${dayWord}</strong></div>`;
           } else {
-            leftHtml = `<div class="countdown-left">已过<strong ${numAttrs}>${Math.abs(diffDays)}</strong>天</div>`;
+            leftHtml = `<div class="countdown-left">已过<strong class="is-past">${Math.abs(diffDays)}</strong>天</div>`;
           }
 
           rightNoteHtml = `
