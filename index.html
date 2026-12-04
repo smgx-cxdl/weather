@@ -1217,11 +1217,22 @@
       .panel-countdown .cal-btn { padding-top: 0; padding-bottom: 0; line-height: 19px; }
     }
 
-    /* 日期七色高亮 */
-    .cal-cell.has-mark,
-    .cal-cell.has-mark:hover {
+    /* 日期七色高亮：只填充中间括住日期的小色块 */
+    .cal-cell.has-mark { position: relative; z-index: 0; }
+    .cal-cell.has-mark::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      top: 5px;
+      bottom: 5px;
+      left: 50%;
+      width: 52px;
+      margin-left: -26px;
+      border-radius: 4px;
       background: var(--mark-bg);
-      border-color: var(--mark-bg);
+    }
+    @media (max-width: 520px) {
+      .cal-cell.has-mark::before { top: 4px; bottom: 4px; width: 34px; margin-left: -17px; }
     }
     .cal-cell.has-mark.other-month { opacity: 0.5; }
     .cal-cell.has-mark .cal-solar,
@@ -1231,8 +1242,11 @@
     .cal-cell.has-mark .cal-lunar.is-statutory {
       background: transparent !important;
     }
-    .cal-cell.has-mark.today { box-shadow: inset 0 0 0 2px #fcfbf7, 0 0 0 2px var(--ocean-teal); }
-    .cal-cell.has-mark.selected { box-shadow: inset 0 0 0 2px #fcfbf7, 0 0 0 2px var(--jade-green); }
+    .cal-cell.has-mark.today {
+      background: var(--card-bg);
+      border: 2px solid var(--ocean-teal);
+      box-shadow: none;
+    }
 
     .day-note-input {
       width: 100%;
