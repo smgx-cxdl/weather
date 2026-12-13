@@ -1274,13 +1274,45 @@
       .panel-title .cal-btn { padding-left: 3px; padding-right: 3px; font-size: 11px; }
       .cal-controls { gap: 2px; }
     }
-    .countdown-slot + .countdown-slot[data-slot-index="3"] {
-      margin-top: 4px;
-      padding-top: 4px;
-      border-top: 2px solid var(--ocean-teal);
-    }
     .countdown-left strong.is-past { color: #a6b0b5; }
     .countdown-date-tag { margin-left: 5px; }
+    /* 今日：黑色格 */
+    .cal-cell.today,
+    .cal-cell.today:hover,
+    .cal-cell.has-mark.today {
+      background: #111;
+      border: 2px solid #111;
+      color: #fff;
+      box-shadow: none;
+    }
+    .cal-cell.today .cal-lunar { color: #fff; }
+
+    /* 星期行字体加大 */
+    .cal-weekdays div { font-size: 18px; }
+    @media (max-width: 520px) {
+      .cal-weekdays div { font-size: 16px; }
+    }
+
+    /* “日历”旁显示所选日期的事项 */
+    .day-headline {
+      flex: 1;
+      min-width: 0;
+      margin: 0 8px;
+      font-size: 17px;
+      font-weight: bold;
+      line-height: 1.3;
+      color: var(--ink-main);
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    .day-headline:empty { visibility: hidden; }
+    @media (max-width: 520px) {
+      .day-headline { margin: 0 6px; font-size: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -1293,6 +1325,7 @@
               <h1>日历</h1>
             </div>
           </div>
+          <div class="day-headline" id="dayHeadline"></div>
           <div class="header-right">
             <div class="live-clock" id="liveClock">加载时间中...</div>
           </div>
@@ -1908,7 +1941,20 @@
         `;
       }
 
+      function renderDayHeadline() {
+        const el = document.getElementById('dayHeadline');
+        const ymd = formatYmd(selectedDate);
+        const items = [];
+        const mark = dayMarks[ymd];
+        if (mark && mark.text) items.push(mark.text);
+        countdownList.forEach(slot => {
+          if (slot.dateStr === ymd && slot.name && !items.includes(slot.name)) items.push(slot.name);
+        });
+        el.textContent = items.join('、');
+      }
+
       function renderCountdown() {
+        renderDayHeadline();
         const box = document.getElementById('countdownBox');
         if (!box) return;
 
@@ -2246,6 +2292,7 @@
           persistDayMarks();
           closeDayModal();
           renderCalendar(viewYear, viewMonth);
+          renderDayHeadline();
         });
 
         document.getElementById('dayDeleteBtn').addEventListener('click', () => {
@@ -2254,6 +2301,7 @@
           persistDayMarks();
           closeDayModal();
           renderCalendar(viewYear, viewMonth);
+          renderDayHeadline();
         });
       }
 
@@ -2576,6 +2624,7 @@
 
       initColorModal();
       initDayModal();
+      document.getElementById('dayHeadline').addEventListener('click', () => openDayModal(selectedDate));
       document.getElementById('dayNoteBtn').addEventListener('click', () => openDayModal(selectedDate));
       renderDateDetail(selectedDate);
       renderCalendar(viewYear, viewMonth);
